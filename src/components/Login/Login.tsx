@@ -1,65 +1,43 @@
 "use client";
 
-import React, { useEffect } from "react";
-import { auth, googleProvider } from "@/firebase";
+import React, { useEffect, useState } from "react";
+import { auth, googleProvider, isFirebaseConfigured } from "@/firebase";
 import { signInWithPopup, signOut } from "firebase/auth";
-import Image from "next/image";
 import { useStore } from "zustand";
 import { store } from "@/zustand/store";
+import Avatar from "../Social/Avatar";
+import Icon from "../Social/Icon";
+import { useDemo } from "../Social/Demo";
 
 export default function Login() {
     const { user, fetchUsers } = useStore(store);
+    const demo = useDemo();
+    const isDemo = Boolean(demo);
+    const [error, setError] = useState("");
+    const [busy, setBusy] = useState(false);
 
     useEffect(() => {
-        fetchUsers();
-    }, [fetchUsers]);
+        if (!isDemo) return fetchUsers();
+    }, [fetchUsers, isDemo]);
 
-    const signInWithGoogle = async () => {
+    async function changeAccount() {
+        if (!isFirebaseConfigured || busy) return;
+        setError("");
+        setBusy(true);
         try {
-            await signInWithPopup(auth, googleProvider);
-        } catch (err) {
-            console.error(err);
+            if (user) await signOut(auth);
+            else await signInWithPopup(auth, googleProvider);
+        } catch {
+            setError("Não foi possível concluir. Tente novamente.");
+        } finally {
+            setBusy(false);
         }
-    };
+    }
 
-    const logOut = async () => {
-        try {
-            await signOut(auth);
-        } catch (err) {
-            console.error(err);
-        }
-    };
-
-    return (
-        <>
-            <section className={`${user ? "" : "border-none"} flex items-center justify-between p-3 md:fixed md:right-5 md:top-5 md:gap-3 md:rounded-md md:border`}>
-                {user ?
-                    <>
-                        <section className="flex items-start gap-3">
-                            <Image data-testid={"userImage"} src={user.photoURL || ""} alt="foto do usuário logado" width={40} height={40} />
-                            <p data-testid={"userName"}>{user.displayName}</p>
-                        </section>
-                        <button
-                            data-testid={"logout"}
-                            className="rounded-md border px-2 hover:bg-white/30 md:self-start"
-                            type="button"
-                            onClick={logOut}
-                        >
-                            logout
-                        </button>
-                    </>
-                    :
-                    <button
-                        data-testid={"loginBtn"}
-                        className="rounded-md border px-2 hover:bg-white/30"
-                        type="button"
-                        onClick={signInWithGoogle}
-                    >
-                        Login
-                    </button>
-                }
-            </section>
-        </>
-
-    );
+    return <section className="account">
+        {demo ? <><div className="account-person"><Avatar name="Você"/><div><strong>Visitante</strong><span>Modo demonstração</span></div></div><p className="account-description">Explore livremente sem conectar uma conta.</p></> : user ?
+            <><div className="account-person"><Avatar testId="userImage" photo={user.photoURL ?? ""} name={user.displayName ?? "Você"}/><div><strong data-testid="userName">{user.displayName}</strong><span>Conta Google</span></div></div><button data-testid="logout" className="button button-outline" type="button" onClick={changeAccount} disabled={busy}><Icon name="logout" size={17}/> {busy ? "Aguarde…" : "Sair"}</button></> :
+            <><h2>Entre na conversa.</h2><p className="account-description">Publique ideias, curta e responda outras pessoas usando sua conta Google.</p><button data-testid="loginBtn" className="button google-button" type="button" disabled={busy || !isFirebaseConfigured} onClick={changeAccount}><span className="google-mark" aria-hidden="true">G</span> {busy ? "Conectando…" : "Entrar com Google"}</button></>}
+        {error && <p role="alert" className="field-error">{error}</p>}
+    </section>;
 }

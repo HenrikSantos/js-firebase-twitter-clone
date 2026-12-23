@@ -1,63 +1,40 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useId, useState } from "react";
 import addComment from "@/api/addComment";
 import { store } from "@/zustand/store";
 import { useStore } from "zustand";
+import { useDemo } from "../Social/Demo";
 
 export default function CommentForm({ id }: { id: string }) {
     const [textArea, setTextArea] = useState("");
+    const [error, setError] = useState("");
+    const [busy, setBusy] = useState(false);
     const { user } = useStore(store);
+    const demo = useDemo();
+    const inputId = useId();
 
-    const textAreaRef = useRef<HTMLTextAreaElement>(null);
+    async function handleAddComment() {
+        const text = textArea.trim();
+        if (!text || busy) return;
+        if (demo) { demo.addComment(id, text); setTextArea("");
 
-    useEffect(() => {
-        if (textAreaRef.current) {
-            textAreaRef.current.style.height = "5px";
-            textAreaRef.current.style.height = `${textAreaRef.current.scrollHeight}px`;
-        }
-    }, [textArea]);
+            return; }
+        if (!user) { setError("Entre com Google para responder.");
 
-    function handleAddComment() {
-        if (user) {
-            addComment(id, textArea, user);
+            return; }
+        setError("");
+        setBusy(true);
+        try {
+            await addComment(id, text, user);
             setTextArea("");
-        } else window.alert("You must be logged in to comment");
+        } catch { setError("Não foi possível responder. Tente novamente."); } finally { setBusy(false); }
     }
 
-    return (
-        <>
-            <hr className="border-white/30" />
-            <section className="flex items-center justify-between gap-3">
-                <textarea
-                    id="postText"
-                    data-testid={"CommentTextArea"}
-                    className="h-5 w-full resize-none overflow-auto border-none pl-3 text-white outline-none"
-                    name="postText"
-                    maxLength={280}
-                    placeholder="Postar sua resposta"
-                    value={textArea}
-                    ref={textAreaRef}
-                    onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => {
-                        if (event.target.value.length > 280) return;
-                        setTextArea(event.target.value);
-                    }}
-                />
-                <p
-                    className={`self-end font-light ${textArea.length === 280 ? "text-red-600" : ""}`}
-                    data-testid={"textLegthCounter"}
-                >
-                    {textArea.length}/280
-                </p>
-                <button
-                    data-testid={"addCommentBtn"}
-                    className="self-end rounded-full bg-blue-500/95 px-3 py-1 font-semibold text-white hover:bg-blue-600/95"
-                    type="button"
-                    onClick={handleAddComment}
-                >
-                    Comentar
-                </button>
-            </section>
-        </>
-    );
+    return <form className="comment-form" onSubmit={e => { e.preventDefault(); void handleAddComment(); }}>
+        <label htmlFor={inputId} className="sr-only">Sua resposta</label>
+        <textarea id={inputId} data-testid="CommentTextArea" name="commentText" maxLength={280} placeholder="Escreva uma resposta…" value={textArea} onChange={e => { if (e.target.value.length <= 280) { setTextArea(e.target.value); setError(""); } }}/>
+        {error && <p className="field-error" role="alert">{error}</p>}
+        <div className="comment-actions"><span data-testid="textLegthCounter" className="counter">{textArea.length}/280</span><button data-testid="addCommentBtn" className="button button-outline" type="submit" disabled={!textArea.trim() || busy}>{busy ? "Enviando…" : "Responder"}</button></div>
+    </form>;
 }

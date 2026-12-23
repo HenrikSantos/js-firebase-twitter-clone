@@ -1,29 +1,8 @@
-"use client";
-
 import React from "react";
-import { auth , googleProvider } from "../../firebase";
-import { signInWithPopup, signOut } from "firebase/auth";
+import Link from "next/link";
+import Login from "@/components/Login/Login";
+import { isFirebaseConfigured } from "@/firebase";
 
 export default function Auth() {
-    const signInWithGoogle = async() => {
-        try {
-            await signInWithPopup(auth,googleProvider);
-        } catch (err){
-            console.error(err);
-        }
-    };
-    const logOut = async() => {
-        try {
-            await signOut(auth);
-        } catch (err){
-            console.error(err);
-        }
-    };
-
-    return (
-        <div>
-            <button onClick={signInWithGoogle}> Signin with google</button>
-            <button onClick={logOut}> logOut</button>
-        </div>
-    );
+    return <main className="auth-page"><section className="panel auth-panel"><Link className="text-link" href="/">← Voltar ao início</Link><h1>Bem-vindo ao Pulse.</h1>{isFirebaseConfigured ? <Login/> : <p>O projeto está em modo demonstração. <Link className="text-link" href="/">Explore o feed local.</Link></p>}</section></main>;
 }

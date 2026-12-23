@@ -24,7 +24,7 @@ jest.mock("zustand", () => {
 jest.spyOn(window, "alert").mockImplementation(() => { });
 
 describe("CommentForm without user", () => {
-    test("Should call window.alert when not logged in", () => {
+    test("Should display a sign-in message without posting when not logged in", () => {
         render(<CommentForm id="99999" />);
 
         const textArea = screen.getByTestId("CommentTextArea");
@@ -35,7 +35,8 @@ describe("CommentForm without user", () => {
             addCommentBtn.click();
         });
 
-        expect(window.alert).toHaveBeenCalledWith("You must be logged in to comment");
+        expect(screen.getByRole("alert")).toHaveTextContent("Entre com Google para responder.");
+        expect(textArea).toHaveValue("Hello World!");
 
     });
 });

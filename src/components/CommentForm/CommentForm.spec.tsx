@@ -1,5 +1,5 @@
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { act } from "react-dom/test-utils";
 import addComment from "@/api/addComment";
 import CommentForm from "./CommentForm";
@@ -72,7 +72,7 @@ describe("CommentForm", () => {
         expect(textArea).toHaveValue(fullValue);
     });
 
-    test("Should call addComment function with id, text and user", () => {
+    test("Should call addComment function with id, text and user", async () => {
         render(<CommentForm id="99999" />);
 
         const textArea = screen.getByTestId("CommentTextArea");
@@ -85,6 +85,6 @@ describe("CommentForm", () => {
 
         expect(addComment).toHaveBeenCalledWith("99999", "Hello World!", mockUser);
 
-        expect(textArea).toHaveValue("");
+        await waitFor(() => expect(textArea).toHaveValue(""));
     });
 });

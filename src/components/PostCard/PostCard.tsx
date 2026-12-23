@@ -1,49 +1,74 @@
-import React from "react";
-import Image from "next/image";
+"use client";
+
+import React, { useState } from "react";
 import CommentForm from "../CommentForm/CommentForm";
-import heartImage from "../../../public/heart.svg";
 import addHeart from "@/api/addHeart";
 import { IPostCard } from "@/interface/IPostCard";
 import { useStore } from "zustand";
 import { store } from "@/zustand/store";
+import Avatar from "../Social/Avatar";
+import Icon from "../Social/Icon";
+import { useDemo } from "../Social/Demo";
 
-export default function PostCard({ post: { id, postText, photoURL, displayName, comments, hearts } }: { post: IPostCard }) {
+function dateLabel(time: number) {
+    if (!Number.isFinite(time)) return "";
+    const date = new Date(time);
+
+    return new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" }).format(date);
+}
+
+export default function PostCard({ post: { id, postText, photoURL, displayName, createdAt, comments, hearts } }: { post: IPostCard }) {
     const { user } = useStore(store);
+    const demo = useDemo();
+    const [replies, setReplies] = useState(comments.length > 0);
+    const [error, setError] = useState("");
+    const [copied, setCopied] = useState(false);
+    const [busy, setBusy] = useState(false);
 
-    function handleHeart() {
-        if (user) addHeart(id, user);
+    async function handleHeart() {
+        if (demo) { demo.like(id);
+
+            return; }
+        if (!user) { setError("Entre com Google para curtir.");
+
+            return; }
+        if (busy) return;
+        setBusy(true);
+        setError("");
+        try { await addHeart(id, user); } catch { setError("Não foi possível curtir."); } finally { setBusy(false); }
     }
 
-    return (
-        <section className="my-3 space-y-3 rounded-md border border-white/30 p-3" data-testid={id} id={id}>
-            <section className="flex flex-wrap gap-3 ">
-                <section>
-                    <Image data-testid={"personImage"} className="w-10 self-start" src={photoURL} alt="profile image of this post" width={40} height={40} />
-                    <section className="flex items-center gap-1">
-                        <p data-testid={"hearts"}>{hearts}</p>
-                        <button type="button" onClick={handleHeart} data-testid={"handleHeartButton"}>
-                            <Image data-testid={"heartImage"} src={heartImage} alt="profile image of this post" width={15} height={15} />
-                        </button>
-                    </section>
-                </section>
-                <section className="w-10/12">
-                    <p data-testid={"displayName"} className="font-bold hover:cursor-pointer hover:underline">{displayName}</p>
-                    <p data-testid={"postText"} className="break-words">{postText}</p>
-                </section>
-            </section>
-            {comments.length > 0 &&
-                <hr data-testid={"hrShowing"} className="border-white/30" />
-            }
-            {comments.map(comment =>
-                <section className="flex gap-3 pl-3" key={comment.createdAt}>
-                    <Image data-testid={`commentphotoURL${comment.createdAt}`} className="w-10 self-start" src={comment.photoURL} alt="profile image of this post" width={40} height={40} />
-                    <section className="w-11/12">
-                        <p data-testid={`comment${comment.displayName}`} className="font-bold hover:cursor-pointer hover:underline">{comment.displayName}</p>
-                        <p data-testid={`commentTextPost${comment.createdAt}`} className="break-words">{comment.commentText}</p>
-                    </section>
-                </section>
-            )}
-            <CommentForm id={id} />
-        </section>
-    );
+    async function share() {
+        if (demo) { setError("Publicações de demonstração não são compartilháveis.");
+
+            return; }
+        try {
+            const url = new URL(window.location.href);
+            url.hash = id;
+            await window.navigator.clipboard.writeText(url.toString());
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch { setError("Não foi possível copiar o link."); }
+    }
+
+    const liked = demo?.liked.includes(id);
+
+    return <article className="post-card" data-testid={id} id={id}>
+        <div className="post-main">
+            <Avatar name={displayName} photo={photoURL} testId="personImage" size={46}/>
+            <div className="post-content"><div className="post-author"><strong data-testid="displayName">{displayName}</strong><time>{dateLabel(createdAt)}</time></div>
+                <p data-testid="postText" className="post-text">{postText}</p>
+                <div className="post-actions">
+                    <button type="button" aria-label="Respostas" aria-expanded={replies} className={replies ? "post-action selected-action" : "post-action"} onClick={() => setReplies(!replies)}><Icon name="comment" size={19}/><span>{comments.length}</span></button>
+                    <button type="button" aria-label="Curtir" aria-pressed={demo ? liked : undefined} data-testid="handleHeartButton" className={liked ? "post-action liked" : "post-action"} onClick={handleHeart} disabled={busy}><span data-testid="heartImage"><Icon name="heart" size={19} fill={liked ? "currentColor" : "none"}/></span><span data-testid="hearts">{hearts}</span></button>
+                    <button type="button" className="post-action share-action" aria-label="Compartilhar" onClick={share}><Icon name={copied ? "check" : "share"} size={18}/><span>{copied ? "Copiado" : "Compartilhar"}</span></button>
+                </div>
+                {error && <p className="field-error" role="alert">{error}</p>}
+                {replies && <div className="replies">{comments.length > 0 && <div data-testid="hrShowing" className="replies-title">Respostas</div>}
+                    {comments.map(comment => <div className="reply" key={comment.createdAt}><Avatar name={comment.displayName} photo={comment.photoURL} size={32} testId={`commentphotoURL${comment.createdAt}`}/><div><strong data-testid={`comment${comment.displayName}`}>{comment.displayName}</strong><p data-testid={`commentTextPost${comment.createdAt}`}>{comment.commentText}</p></div></div>)}
+                    <CommentForm id={id}/>
+                </div>}
+            </div>
+        </div>
+    </article>;
 }
